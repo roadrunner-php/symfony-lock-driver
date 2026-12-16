@@ -6,12 +6,16 @@ namespace Spiral\RoadRunner\Symfony\Lock\Tests;
 
 use Mockery\MockInterface;
 use RoadRunner\Lock\LockInterface as RrLock;
+use Spiral\Goridge\Exception\GoridgeException;
+use Spiral\Goridge\Exception\TransportException;
 use Spiral\Goridge\RPC\Exception\RPCException;
 use Spiral\RoadRunner\Symfony\Lock\RoadRunnerStore;
 use Spiral\RoadRunner\Symfony\Lock\TokenGeneratorInterface;
 use Symfony\Component\Lock\Exception\LockAcquiringException;
 use Symfony\Component\Lock\Exception\LockConflictedException;
 use Symfony\Component\Lock\Exception\LockExpiredException;
+use Symfony\Component\Lock\Exception\LockReleasingException;
+use Symfony\Component\Lock\Exception\LockStorageException;
 use Symfony\Component\Lock\Key;
 use Testo\Assert;
 use Testo\Data\DataProvider;
@@ -47,6 +51,23 @@ final class RoadRunnerStoreTest
             0,
             0,
         ];
+    }
+
+    public static function dataRpcFailures(): iterable
+    {
+        $operations = [
+            'save' => ['lock', static fn(RoadRunnerStore $s, Key $k) => $s->save($k), LockAcquiringException::class],
+            'saveRead' => ['lockRead', static fn(RoadRunnerStore $s, Key $k) => $s->saveRead($k), LockAcquiringException::class],
+            'waitAndSave' => ['lock', static fn(RoadRunnerStore $s, Key $k) => $s->waitAndSave($k), LockAcquiringException::class],
+            'exists' => ['exists', static fn(RoadRunnerStore $s, Key $k) => $s->exists($k), LockStorageException::class],
+            'putOffExpiration' => ['updateTTL', static fn(RoadRunnerStore $s, Key $k) => $s->putOffExpiration($k, 60.0), LockStorageException::class],
+            'delete' => ['release', static fn(RoadRunnerStore $s, Key $k) => $s->delete($k), LockReleasingException::class],
+        ];
+
+        foreach ($operations as $name => [$rpcMethod, $operation, $expected]) {
+            yield "$name, RPC error" => [$rpcMethod, $operation, $expected, new RPCException('Invalid RPC frame')];
+            yield "$name, connection lost" => [$rpcMethod, $operation, $expected, new TransportException('Unable to write payload to the stream')];
+        }
     }
 
     public function testSaveSuccess(): void
@@ -222,17 +243,25 @@ final class RoadRunnerStoreTest
         $store->save(new Key('resource-name'));
     }
 
-    public function testSaveWrapsRpcError(): void
-    {
-        $rpcError = new RPCException('connection lost');
-        Expect::exception(LockAcquiringException::class)
+    /**
+     * @param non-empty-string $rpcMethod
+     * @param \Closure(RoadRunnerStore, Key): mixed $operation
+     * @param class-string<\Throwable> $expected
+     */
+    #[DataProvider('dataRpcFailures')]
+    public function testRpcFailureIsWrapped(
+        string $rpcMethod,
+        \Closure $operation,
+        string $expected,
+        GoridgeException $failure,
+    ): void {
+        Expect::exception($expected)
             ->withMessage('RoadRunner. RPC call error')
-            ->withPrevious($rpcError);
+            ->withPrevious($failure);
 
-        $this->rrLock->shouldReceive('lock')->once()->andThrow($rpcError);
+        $this->rrLock->shouldReceive($rpcMethod)->once()->andThrow($failure);
 
-        $store = new RoadRunnerStore($this->rrLock, $this->tokens);
-        $store->save(new Key('resource-name'));
+        $operation(new RoadRunnerStore($this->rrLock, $this->tokens), new Key('resource-name'));
     }
 
     public function testSaveReadStoresToken(): void
