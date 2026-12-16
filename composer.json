@@ -10,6 +10,7 @@
         "distributed-lock",
         "store"
     ],
+    "homepage": "https://roadrunner.dev/",
     "license": "MIT",
     "authors": [
         {
@@ -21,13 +22,12 @@
             "homepage": "https://github.com/gam6itko"
         }
     ],
-    "homepage": "https://roadrunner.dev/",
     "support": {
-        "docs": "https://docs.roadrunner.dev/docs/plugins/locks",
         "issues": "https://github.com/roadrunner-server/roadrunner/issues",
         "source": "https://github.com/roadrunner-php/symfony-lock-driver",
+        "docs": "https://docs.roadrunner.dev/docs/plugins/locks",
         "forum": "https://forum.roadrunner.dev/",
-        "chat": "https://discord.gg/V6EK4he"
+        "chat": "https://discord.gg/spiralphp"
     },
     "funding": [
         {
@@ -38,14 +38,14 @@
     "require": {
         "php": ">=8.2",
         "roadrunner/lock": "^1.2",
-        "symfony/lock": "^6.0 || ^7.0 || ^8.0",
-        "symfony/polyfill-php83": "^1.32"
+        "symfony/lock": "^6.0 || ^7.0 || ^8.0"
     },
     "require-dev": {
         "bamarni/composer-bin-plugin": "^1.8",
         "llm/skills": "^1.14",
         "mockery/mockery": "^1.6",
         "roxblnfk/unpoly": "^1.8",
+        "testo/bridge-infection": "^0.1.9",
         "testo/bridge-mockery": "^0.1.2",
         "testo/testo": "^0.10.55"
     },
@@ -68,6 +68,18 @@
         "psalm": "psalm -c vendor-bin/psalm/psalm.xml",
         "psalm:baseline": "psalm -c vendor-bin/psalm/psalm.xml --set-baseline=vendor-bin/psalm/psalm-baseline.xml",
         "psalm:ci": "psalm -c vendor-bin/psalm/psalm.xml --output-format=github --shepherd --show-info=false --stats --threads=4",
+        "infect": [
+            "@putenv XDEBUG_MODE=coverage",
+            "infection --threads=max --min-msi=85 --min-covered-msi=85"
+        ],
+        "infect:ci": [
+            "@putenv XDEBUG_MODE=coverage",
+            "infection --ansi --threads=max --logger-github --show-mutations=0 --min-msi=85 --min-covered-msi=85"
+        ],
+        "infect:ci-diff": [
+            "@putenv XDEBUG_MODE=coverage",
+            "infection --ansi --threads=max --logger-github --show-mutations=0 --min-msi=85 --min-covered-msi=85 --git-diff-lines --ignore-msi-with-no-mutations"
+        ],
         "test": "testo"
     },
     "config": {
@@ -75,12 +87,7 @@
             "bamarni/composer-bin-plugin": true,
             "llm/skills": true
         },
-        "sort-packages": true,
-        "audit": {
-            "ignore": {
-                "GHSA-g9pc-8g42-g6vq": "False positive: the range < 2025.1.0 also matches RoadRunner 3.x, which is not affected"
-            }
-        }
+        "sort-packages": true
     },
     "minimum-stability": "dev",
     "prefer-stable": true,
