@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Spiral\RoadRunner\Symfony\Lock;
 
 use RoadRunner\Lock as RR;
-use Spiral\Goridge\RPC\Exception\RPCException;
+use Spiral\Goridge\Exception\GoridgeException;
 use Symfony\Component\Lock\BlockingStoreInterface;
 use Symfony\Component\Lock\Exception\LockAcquiringException;
 use Symfony\Component\Lock\Exception\LockConflictedException;
+use Symfony\Component\Lock\Exception\LockReleasingException;
+use Symfony\Component\Lock\Exception\LockStorageException;
 use Symfony\Component\Lock\Key;
 use Symfony\Component\Lock\SharedLockStoreInterface;
 use Symfony\Component\Lock\Store\ExpiringStoreTrait;
@@ -16,6 +18,8 @@ use Symfony\Component\Lock\Store\ExpiringStoreTrait;
 final class RoadRunnerStore implements SharedLockStoreInterface, BlockingStoreInterface
 {
     use ExpiringStoreTrait;
+
+    private const RPC_ERROR = 'RoadRunner. RPC call error';
 
     /**
      * @param float $initialTtl Default lock time-to-live, in seconds. Defaults to 300. When it elapses the lock is
@@ -64,8 +68,8 @@ final class RoadRunnerStore implements SharedLockStoreInterface, BlockingStoreIn
             }
 
             $key->setState(__CLASS__, $lockId);
-        } catch (RPCException $e) {
-            throw new LockAcquiringException(message: 'RoadRunner. RPC call error', previous: $e);
+        } catch (GoridgeException $e) {
+            throw new LockAcquiringException(message: self::RPC_ERROR, previous: $e);
         }
     }
 
@@ -76,7 +80,12 @@ final class RoadRunnerStore implements SharedLockStoreInterface, BlockingStoreIn
 
         /** @var non-empty-string $resource */
         $resource = (string) $key;
-        $status = $this->lock->lockRead($resource, $lockId, $this->initialTtl, $this->initialWaitTtl);
+
+        try {
+            $status = $this->lock->lockRead($resource, $lockId, $this->initialTtl, $this->initialWaitTtl);
+        } catch (GoridgeException $e) {
+            throw new LockAcquiringException(message: self::RPC_ERROR, previous: $e);
+        }
 
         if ($status === false) {
             throw new LockConflictedException('RoadRunner. Failed to make read lock');
@@ -93,7 +102,11 @@ final class RoadRunnerStore implements SharedLockStoreInterface, BlockingStoreIn
         /** @var non-empty-string $resource */
         $resource = (string) $key;
 
-        return $this->lock->exists($resource, $lockId);
+        try {
+            return $this->lock->exists($resource, $lockId);
+        } catch (GoridgeException $e) {
+            throw new LockStorageException(message: self::RPC_ERROR, previous: $e);
+        }
     }
 
     #[\Override]
@@ -106,7 +119,13 @@ final class RoadRunnerStore implements SharedLockStoreInterface, BlockingStoreIn
         /** @var non-empty-string $resource */
         $resource = (string) $key;
 
-        if ($this->lock->updateTTL($resource, $lockId, $ttl) === false) {
+        try {
+            $status = $this->lock->updateTTL($resource, $lockId, $ttl);
+        } catch (GoridgeException $e) {
+            throw new LockStorageException(message: self::RPC_ERROR, previous: $e);
+        }
+
+        if ($status === false) {
             throw new LockConflictedException('RoadRunner. Failed to update lock ttl');
         }
     }
@@ -118,7 +137,12 @@ final class RoadRunnerStore implements SharedLockStoreInterface, BlockingStoreIn
 
         /** @var non-empty-string $resource */
         $resource = (string) $key;
-        $this->lock->release($resource, $lockId);
+
+        try {
+            $this->lock->release($resource, $lockId);
+        } catch (GoridgeException $e) {
+            throw new LockReleasingException(message: self::RPC_ERROR, previous: $e);
+        }
     }
 
     #[\Override]
@@ -129,7 +153,11 @@ final class RoadRunnerStore implements SharedLockStoreInterface, BlockingStoreIn
         /** @var non-empty-string $resource */
         $resource = (string) $key;
 
-        $status = $this->lock->lock($resource, $lockId, $this->initialTtl, $this->initialWaitTtl);
+        try {
+            $status = $this->lock->lock($resource, $lockId, $this->initialTtl, $this->initialWaitTtl);
+        } catch (GoridgeException $e) {
+            throw new LockAcquiringException(message: self::RPC_ERROR, previous: $e);
+        }
 
         $key->setState(__CLASS__, $lockId);
         if ($status === false) {
