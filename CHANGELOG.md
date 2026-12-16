@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.3.1](https://github.com/roadrunner-php/symfony-lock-driver/compare/1.3.0...1.3.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* throw Symfony Lock exceptions when an RPC call fails ([#31](https://github.com/roadrunner-php/symfony-lock-driver/issues/31)) ([a091a10](https://github.com/roadrunner-php/symfony-lock-driver/commit/a091a10c02a926af0bab5ee8ac4c9b23e64f38ee))
+
+
+### Documentation
+
+* open the Codecov report of the 1.x branch from the badge ([#27](https://github.com/roadrunner-php/symfony-lock-driver/issues/27)) ([6ce0c05](https://github.com/roadrunner-php/symfony-lock-driver/commit/6ce0c056d8438be406d96a2727716f06ca0a4a43))
+
+
+### Dependencies
+
+* remove symfony/polyfill-php83 and the outdated audit exception ([#25](https://github.com/roadrunner-php/symfony-lock-driver/issues/25)) ([7825171](https://github.com/roadrunner-php/symfony-lock-driver/commit/782517155806de151f343cf7d3ca4fa5119b187a))
+
+
+### Code Refactoring
+
+* move Psalm to vendor-bin and upgrade to Psalm 7 ([#21](https://github.com/roadrunner-php/symfony-lock-driver/issues/21)) ([08efb58](https://github.com/roadrunner-php/symfony-lock-driver/commit/08efb58de80e790fed0b03660dd8fdd0ba7fad75))
+
 ## [1.3.0](https://github.com/roadrunner-php/symfony-lock-driver/compare/1.2.0...1.3.0) (2026-10-10)
 
 
